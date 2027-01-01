@@ -98,6 +98,11 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 	if hasResolvedTool(out, "dnslog") {
 		def.DNSLogGuidance = dnslogGuidance
 	}
+	// Enforce the per-request tool ceiling (Claude Code OAuth first-party limit);
+	// off unless ARTEX_TOOL_MAX/ARTEX_TOOL_RAG is set. Runs last so it caps the
+	// final set, deferring any overflow via def (reachable through the deferred
+	// access tools) without removing tools from the agent.
+	capToolsPerRequest(ctx, agentKey, out, &def, bm25Score)
 	for i, t := range out {
 		out[i] = guardPanic(t)
 	}
