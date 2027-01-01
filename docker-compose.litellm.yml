@@ -1,0 +1,87 @@
+# ARTEX-native LiteLLM gateway (opt-in overlay).
+#
+# Purpose: let ARTEX run its OWN LiteLLM proxy + DB so it no longer depends on
+# the external Decepticon stack being up. Same image and model-routing config
+# the Decepticon gateway uses, so the Claude Code subscription path
+# (auth/claude-*) keeps working — but owned by ARTEX's compose lifecycle.
+#
+# Activate:
+#   docker compose -f docker-compose.yml -f docker-compose.litellm.yml up -d litellm litellm-db
+# (or add docker-compose.litellm.yml to your COMPOSE_FILE / desktop overlay chain.)
+#
+# Then point ARTEX at it: set the active LLM profile's base URL to
+#   http://litellm:4000
+# and its API key to $LITELLM_MASTER_KEY (see deploy/litellm/README.md).
+#
+# Secrets (ANTHROPIC_OAUTH_TOKEN, LITELLM_MASTER_KEY, LITELLM_SALT_KEY,
+# LITELLM_DB_PASSWORD) come from your local .env — NEVER commit them.
+# See deploy/litellm/env.example for the full list.
+#
+# CAVEAT — one gateway at a time: this LiteLLM and the Decepticon one
+# authenticate the SAME Claude Code subscription via ANTHROPIC_OAUTH_TOKEN.
+# Running both concurrently can make them contend on OAuth token refresh.
+# Prefer running only one against a given subscription.
+
+services:
+  litellm:
+    image: ghcr.io/bittersecurity/decepticon-litellm:${DECEPTICON_LITELLM_VERSION:-2.2.2}
+    container_name: artex-litellm
+    # Internal-only: reached by the engine as http://litellm:4000 on the
+    # project's default network. No host port published, so it never
+    # collides with a Decepticon litellm already bound to 127.0.0.1:4000.
+    entrypoint: ["python", "/app/litellm_startup.py"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./deploy/litellm/litellm.yaml:/app/config.yaml:ro
+    environment:
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
+      - DATABASE_URL=postgresql://litellm:${LITELLM_DB_PASSWORD:?set LITELLM_DB_PASSWORD in .env}@litellm-db:5432/litellm
+      # Claude Code subscription (auth/claude-* models). Secret — from .env.
+      - ANTHROPIC_OAUTH_TOKEN=${ANTHROPIC_OAUTH_TOKEN:-}
+      - DECEPTICON_AUTH_CLAUDE_CODE=${DECEPTICON_AUTH_CLAUDE_CODE:-1}
+      # Optional direct-API providers (only needed for their non-auth models).
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - CODEX_AUTH_PATH=/root/.codex/auth.json
+    depends_on:
+      litellm-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/readiness')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: ${LITELLM_STARTUP_TIMEOUT_SECONDS:-600}s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  litellm-db:
+    image: postgres:17-alpine
+    container_name: artex-litellm-db
+    mem_limit: 1g
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${LITELLM_DB_PASSWORD:?set LITELLM_DB_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=32MB"
+      - "-c"
+      - "work_mem=2MB"
+    volumes:
+      - litellm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  litellm_pgdata:
