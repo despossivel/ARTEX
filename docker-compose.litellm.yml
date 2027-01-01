@@ -24,7 +24,9 @@
 
 services:
   litellm:
-    image: ghcr.io/bittersecurity/decepticon-litellm:${DECEPTICON_LITELLM_VERSION:-2.2.2}
+    # Default pulls the published gateway image; set ARTEX_LITELLM_IMAGE to a
+    # locally built tag (see deploy/litellm/build-image.sh) to run our own.
+    image: ${ARTEX_LITELLM_IMAGE:-ghcr.io/bittersecurity/decepticon-litellm:${DECEPTICON_LITELLM_VERSION:-2.2.2}}
     container_name: artex-litellm
     # Internal-only: reached by the engine as http://litellm:4000 on the
     # project's default network. No host port published, so it never
@@ -33,6 +35,12 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       - ./deploy/litellm/litellm.yaml:/app/config.yaml:ro
+      # No credential files are mounted: the image runs non-root with a
+      # writable HOME, and Claude is authenticated purely via the
+      # ANTHROPIC_OAUTH_TOKEN env override below. Do NOT set
+      # CLAUDE_CODE_CREDENTIALS_PATH / CODEX_AUTH_PATH / GROK_AUTH_PATH unless
+      # you also mount a readable file (or /dev/null) at that path — the
+      # startup validates them and aborts otherwise.
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
@@ -44,7 +52,6 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - CODEX_AUTH_PATH=/root/.codex/auth.json
     depends_on:
       litellm-db:
         condition: service_healthy

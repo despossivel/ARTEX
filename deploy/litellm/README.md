@@ -47,14 +47,41 @@ ARTEX stores the profile in its database (DB profile takes precedence over env),
 so update it there (admin UI / DB) rather than only in env. The previous value
 was typically `http://host.docker.internal:4000` (the Decepticon gateway).
 
-## Caveat — one gateway per subscription
+## Build your own image (don't pull from the Decepticon registry)
 
-This gateway and the Decepticon one authenticate the **same** Claude Code
-subscription via `ANTHROPIC_OAUTH_TOKEN`. Running both at once can make them
-contend on OAuth token refresh (one rotates the token, the other goes stale →
-401s). Prefer running only one gateway against a given subscription: if you use
-ARTEX's, stop the Decepticon one (`docker stop decepticon-litellm`), and vice
-versa.
+The gateway image is upstream LiteLLM (`ghcr.io/berriai/litellm`) plus
+Decepticon's Apache-2.0 OAuth handler files. To build it yourself instead of
+pulling `ghcr.io/bittersecurity/decepticon-litellm`, use a local checkout of
+the Decepticon repo and:
+
+```bash
+deploy/litellm/build-image.sh /path/to/decepticon   # -> artex-litellm:local
+```
+
+Then set in `.env`:
+
+```
+ARTEX_LITELLM_IMAGE=artex-litellm:local
+```
+
+The overlay's `image:` honors `ARTEX_LITELLM_IMAGE` and falls back to the
+published image when it is unset. The handler sources are NOT vendored into
+this repo; the build reads them from the Decepticon checkout (Apache-2.0).
+
+Note: recent gateway images run **non-root** with a writable `HOME`. Do not set
+`CLAUDE_CODE_CREDENTIALS_PATH` / `CODEX_AUTH_PATH` / `GROK_AUTH_PATH` unless you
+also mount a readable file (or `/dev/null`) at that path — the startup script
+validates them and aborts otherwise. Claude auth works from
+`ANTHROPIC_OAUTH_TOKEN` alone, no mounted file needed.
+
+## Caveat — same subscription, two gateways
+
+This gateway and the Decepticon one can authenticate the **same** Claude Code
+subscription via `ANTHROPIC_OAUTH_TOKEN`. When the token is supplied through
+that env var it is treated as static (never refreshed), so running both at once
+is safe. If instead you switch to a **file-based** credential that the gateway
+refreshes, run only one gateway per subscription to avoid refresh contention
+(one rotates the token, the other goes stale → 401s).
 
 ## Updating the model catalog
 
