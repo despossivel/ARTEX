@@ -26,7 +26,7 @@ attribution — passively.
 
 ```sh
 # Full cert incl. SAN list, issuer, org, validity (openssl if present):
-printf '' | openssl s_client -connect smgeo.com.br:443 -servername smgeo.com.br 2>/dev/null \
+printf '' | openssl s_client -connect <in-scope-host>:443 -servername <in-scope-host> 2>/dev/null \
   | openssl x509 -noout -issuer -subject -ext subjectAltName -dates 2>/dev/null
 
 # Fallback with python (no openssl CLI needed), through the egress proxy env:
@@ -34,8 +34,8 @@ python3 - <<'PY'
 import ssl, socket, os, urllib.request
 # curl already proxies; for a raw TLS peek use the proxy's CONNECT if set, else direct name.
 ctx = ssl.create_default_context()
-with socket.create_connection(("smgeo.com.br", 443), timeout=12) as s:
-    with ctx.wrap_socket(s, server_hostname="smgeo.com.br") as ss:
+with socket.create_connection(("<in-scope-host>", 443), timeout=12) as s:
+    with ctx.wrap_socket(s, server_hostname="<in-scope-host>") as ss:
         c = ss.getpeercert()
         print("issuer:", dict(x[0] for x in c.get("issuer", [])))
         print("subject:", dict(x[0] for x in c.get("subject", [])))
@@ -45,7 +45,7 @@ PY
 ```
 
 If a raw socket cannot leave the sandbox, read the cert fields `curl` already fetched:
-`curl -vsSk --max-time 12 https://smgeo.com.br/ 2>&1 | grep -iE 'subject:|issuer:|SAN|expire'`.
+`curl -vsSk --max-time 12 https://<in-scope-host>/ 2>&1 | grep -iE 'subject:|issuer:|SAN|expire'`.
 
 ## Step 2 — Read the tells
 
@@ -59,7 +59,7 @@ If a raw socket cannot leave the sandbox, read the cert fields `curl` already fe
   in-scope ones are new recon targets, feed them to [[scope-pivot-recon]].
 - **Validity / serial / fingerprint** → use the serial or SHA-256 fingerprint to prove two hosts
   share one certificate (strong "same operator" evidence).
-- **Wildcard SAN** (`*.smgeo.com.br`) → subdomains exist to be enumerated even if not listed.
+- **Wildcard SAN** (`*.<in-scope-host>`) → subdomains exist to be enumerated even if not listed.
 
 ## Write-back
 

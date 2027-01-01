@@ -24,9 +24,9 @@ Prefer the existing harvest pipeline — [[api-recon]]'s `harvest_static.py` / `
 pull and index the JS for you. If harvesting by hand, collect the entry HTML, every `<script src>`,
 the main/vendor bundles, any `*.map`, and config endpoints:
 ```sh
-curl -sSk --max-time 15 https://smgeo.com.br/ | grep -oE 'src="[^"]+\.js[^"]*"' | sort -u
-curl -sSk --max-time 15 https://smgeo.com.br/main.js -o /tmp/main.js   # repeat per bundle
-curl -sSk --max-time 15 https://smgeo.com.br/main.js.map -o /tmp/main.js.map  # source map = original source
+curl -sSk --max-time 15 https://<in-scope-host>/ | grep -oE 'src="[^"]+\.js[^"]*"' | sort -u
+curl -sSk --max-time 15 https://<in-scope-host>/main.js -o /tmp/main.js   # repeat per bundle
+curl -sSk --max-time 15 https://<in-scope-host>/main.js.map -o /tmp/main.js.map  # source map = original source
 ```
 
 ## Step 2 — Extract secrets and endpoints (regex sweep)

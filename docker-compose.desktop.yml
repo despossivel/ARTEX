@@ -42,6 +42,15 @@ services:
     # inherited from the base file unchanged.
     volumes:
       - data:/app/data
+      # Nest the host tasks dir UNDER the named volume so per-intent run dirs
+      # (tasks/<id>/i<N>) land on the same host path the runner bind-mounts into
+      # each worker as /workspace (ARTEX_HOST_WORKSPACE_ROOT=./data/tasks).
+      # Without this the engine writes them into the named volume while the
+      # worker's /workspace points at an empty host dir, so every Bash command
+      # dies with `chdir to cwd ("/workspace/iN") ... no such file or directory`.
+      # The isolation self-test probes only the /app/data ROOT (named volume),
+      # so nesting a host bind below it keeps the fail-closed check passing.
+      - ./data/tasks:/app/data/tasks
       - keys:/app/keys
       - skills:/app/skills
 

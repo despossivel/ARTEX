@@ -33,8 +33,8 @@ proxy directly. Record the decision to run (or not run) active checks as a fact.
 Collect, from the apex and one deep path, the signals that identify the edge:
 
 ```sh
-curl -sSk -D - -o /dev/null --max-time 15 https://smgeo.com.br/           # headers + status
-curl -sSk -D - -o /dev/null --max-time 15 https://smgeo.com.br/robots.txt # does any path differ?
+curl -sSk -D - -o /dev/null --max-time 15 https://<in-scope-host>/           # headers + status
+curl -sSk -D - -o /dev/null --max-time 15 https://<in-scope-host>/robots.txt # does any path differ?
 ```
 
 Read these tells:
@@ -57,7 +57,7 @@ Find where the edge's behavior is **not** uniform — those cracks point at the 
 
 ```sh
 for p in "/" "/app" "/api" "/static/" "/%2e%2e" "/.%2e/" "//" "/;/" "/%2f"; do
-  code=$(curl -sSk -o /dev/null -w '%{http_code}' --max-time 12 "https://smgeo.com.br$p")
+  code=$(curl -sSk -o /dev/null -w '%{http_code}' --max-time 12 "https://<in-scope-host>$p")
   echo "$code  $p"
 done
 ```
@@ -81,7 +81,7 @@ be reconnoitred past the edge. Stay in scope.
    and [[scope-pivot-recon]] into resolution and compare each resolved IP's provider to the
    apex's edge. A subdomain whose IP is **not** in the edge's range may be the origin.
    ```sh
-   px host staging.smgeo.com.br ; px host api.smgeo.com.br ; px host direct.smgeo.com.br
+   px host staging.<in-scope-host> ; px host api.<in-scope-host> ; px host direct.<in-scope-host>
    ```
 2. **Non-A records.** `MX`, `TXT`, old `A`/`AAAA` often expose origin infrastructure the proxy
    never fronted. (DNS: see the egress notes — use the resolution tools your runtime provides,
@@ -89,7 +89,7 @@ be reconnoitred past the edge. Stay in scope.
 3. **Candidate-IP + Host header.** For an in-scope candidate IP you discovered, confirm whether
    it serves the app directly by sending the in-scope Host:
    ```sh
-   curl -sSk -D - -o /dev/null --max-time 12 --resolve smgeo.com.br:443:<candidate_ip> https://smgeo.com.br/
+   curl -sSk -D - -o /dev/null --max-time 12 --resolve <in-scope-host>:443:<candidate_ip> https://<in-scope-host>/
    ```
    A response that differs from the edge block (real app content, a different `Server`, a cert
    without the edge issuer) means you reached an origin. Only test candidates whose hostname is

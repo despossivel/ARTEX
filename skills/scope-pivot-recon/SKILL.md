@@ -15,7 +15,7 @@ scope is intel only, never a target.
 ## Step 0 — Establish the authorized set
 
 Read the task scope (the engagement's authorized domains/CIDRs). Treat that list as the hard
-boundary. Example engagement set: `smgeo.com.br`, `niceplanet.com.br`, `sirflor.com.br`.
+boundary. Example engagement set: `<in-scope-host>`, `<related-host-1>`, `<related-host-2>`.
 Record it as a fact so every later worker shares one source of truth.
 
 ## Step 1 — Correlate ownership (which assets belong together)
@@ -27,9 +27,9 @@ engagement:
   ([[tls-cert-ct-recon]]).
 - **Favicon hash** — identical `favicon.ico` mmh3 hash is a strong "same app/brand" signal:
   ```sh
-  curl -sSk --max-time 12 https://smgeo.com.br/favicon.ico | python3 -c 'import sys,mmh3,base64,codecs
+  curl -sSk --max-time 12 https://<in-scope-host>/favicon.ico | python3 -c 'import sys,mmh3,base64,codecs
 b=sys.stdin.buffer.read(); print(mmh3.hash(codecs.encode(base64.encodebytes(b))))' 2>/dev/null || \
-  curl -sSk --max-time 12 https://smgeo.com.br/favicon.ico | sha256sum
+  curl -sSk --max-time 12 https://<in-scope-host>/favicon.ico | sha256sum
   ```
   (If `mmh3` is unavailable, compare `sha256` of the icon across hosts — identical bytes still
   prove reuse. ARTEX's httpx tool reports `favicon_mmh3` directly where available.)
@@ -53,8 +53,8 @@ than the apex:
 
 ```sh
 for h in admin api staging dev legacy; do
-  echo "== $h.smgeo.com.br =="
-  curl -sSk -D - -o /dev/null --max-time 10 "https://$h.smgeo.com.br/" 2>&1 | head -1
+  echo "== $h.<in-scope-host> =="
+  curl -sSk -D - -o /dev/null --max-time 10 "https://$h.<in-scope-host>/" 2>&1 | head -1
 done
 ```
 

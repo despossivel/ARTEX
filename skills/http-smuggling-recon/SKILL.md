@@ -47,7 +47,7 @@ Example timing probe skeleton (CL.TE), sent raw via the proxy:
 ```python
 # px python3 probe.py   — crafted, self-contained, times the back-end wait
 import socket, ssl, time
-host="smgeo.com.br"
+host="<in-scope-host>"
 # A normal baseline, then a TE-obfuscated body the back-end will wait on.
 probe=("POST / HTTP/1.1\r\nHost: %s\r\nTransfer-Encoding: chunked\r\n"
        "Content-Length: 4\r\n\r\n1\r\nA\r\nX" % host)   # ambiguous CL vs TE

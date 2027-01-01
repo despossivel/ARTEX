@@ -31,8 +31,8 @@ the object-reference shapes (ids, uuids, slugs) and the role model before testin
 your id for another in-scope object's id (sequential, uuid you obtained, or a teammate account's).
 A `200` with *another* entity's data = broken object-level authz.
 ```sh
-curl -sSk -D - --max-time 12 -H "Authorization: Bearer $MY_TOKEN" https://smgeo.com.br/api/orders/1001
-curl -sSk -D - --max-time 12 -H "Authorization: Bearer $MY_TOKEN" https://smgeo.com.br/api/orders/1002  # not mine
+curl -sSk -D - --max-time 12 -H "Authorization: Bearer $MY_TOKEN" https://<in-scope-host>/api/orders/1001
+curl -sSk -D - --max-time 12 -H "Authorization: Bearer $MY_TOKEN" https://<in-scope-host>/api/orders/1002  # not mine
 ```
 
 **2. Broken function-level access control / forced browsing.** Call admin/privileged endpoints

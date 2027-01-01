@@ -28,27 +28,27 @@ traverse that proxy correctly.
 
 Port / service discovery (TCP connect, no ping, by hostname):
 ```sh
-px nmap -sT -Pn -n --max-retries 2 --host-timeout 90s -p 80,443,8080,8443,8000,3000 smgeo.com.br
-px nmap -sT -Pn --top-ports 200 smgeo.com.br          # broader sweep
-px nmap -sT -Pn -sV -p 443 smgeo.com.br               # service/version on a known-open port
+px nmap -sT -Pn -n --max-retries 2 --host-timeout 90s -p 80,443,8080,8443,8000,3000 <in-scope-host>
+px nmap -sT -Pn --top-ports 200 <in-scope-host>          # broader sweep
+px nmap -sT -Pn -sV -p 443 <in-scope-host>               # service/version on a known-open port
 ```
 
 HTTP recon (curl directly — do NOT wrap curl in px, that double-proxies and fails):
 ```sh
-curl -sSk -D - -o /dev/null --max-time 15 https://smgeo.com.br/
-curl -sSk --max-time 15 -H 'User-Agent: Mozilla/5.0' https://smgeo.com.br/robots.txt
+curl -sSk -D - -o /dev/null --max-time 15 https://<in-scope-host>/
+curl -sSk --max-time 15 -H 'User-Agent: Mozilla/5.0' https://<in-scope-host>/robots.txt
 ```
 
 Name resolution (remote, via the proxy):
 ```sh
-px host smgeo.com.br            # resolves through the proxy's resolver
+px host <in-scope-host>            # resolves through the proxy's resolver
 # or let curl resolve+fetch in one step (it uses socks5h remote DNS):
-curl -sS -o /dev/null -w '%{remote_ip}\n' --max-time 10 https://smgeo.com.br/
+curl -sS -o /dev/null -w '%{remote_ip}\n' --max-time 10 https://<in-scope-host>/
 ```
 
 Raw TCP banner / single-port check:
 ```sh
-printf 'HEAD / HTTP/1.0\r\nHost: smgeo.com.br\r\n\r\n' | px nc -w 8 smgeo.com.br 80
+printf 'HEAD / HTTP/1.0\r\nHost: <in-scope-host>\r\n\r\n' | px nc -w 8 <in-scope-host> 80
 ```
 
 ## Common errors → fix
