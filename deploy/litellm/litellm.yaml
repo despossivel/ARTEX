@@ -394,6 +394,17 @@ model_list:
       cache_read_input_token_cost: 2.0e-07
       cache_creation_input_token_cost: 2.5e-06
       supports_prompt_caching: true
+  # ChatGPT Codex subscription (auth/ dispatcher → codex-oauth handler).
+  # Slug must be one the ChatGPT account actually supports; gpt-6.3-astra
+  # matches the local `codex login` (~/.codex/config.toml). Requires
+  # DECEPTICON_AUTH_CHATGPT=true and a mounted ~/.codex/auth.json.
+  - model_name: auth/gpt-6.3-astra
+    litellm_params:
+      # The oauth- sentinel is required: a bare gpt-* slug short-circuits to
+      # api.openai.com before the custom provider is checked (litellm main.py).
+      model: codex-oauth/oauth-gpt-6.3-astra
+      allowed_openai_params:
+        - reasoning_effort
   - model_name: deepseek/deepseek-v4-pro
     litellm_params:
       model: deepseek/deepseek-v4-pro

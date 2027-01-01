@@ -35,12 +35,15 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       - ./deploy/litellm/litellm.yaml:/app/config.yaml:ro
-      # No credential files are mounted: the image runs non-root with a
-      # writable HOME, and Claude is authenticated purely via the
-      # ANTHROPIC_OAUTH_TOKEN env override below. Do NOT set
-      # CLAUDE_CODE_CREDENTIALS_PATH / CODEX_AUTH_PATH / GROK_AUTH_PATH unless
-      # you also mount a readable file (or /dev/null) at that path — the
-      # startup validates them and aborts otherwise.
+      # Claude auth comes from ANTHROPIC_OAUTH_TOKEN (env, static) — no file.
+      # Codex/ChatGPT (auth/gpt-* models) is file-based and refreshes, so its
+      # auth.json is mounted into the runtime HOME where the non-root user can
+      # read AND write it (refreshed tokens persist back to the host file).
+      # Mounted OUTSIDE the runtime HOME (/tmp/decepticon-home): bind-mounting
+      # into HOME makes Docker recreate it and breaks the startup's strict
+      # "HOME owned by runtime user, mode 0700" check. Defaults to /dev/null
+      # when codex is not in use (the startup accepts /dev/null here).
+      - ${CODEX_AUTH_HOST_PATH:-/dev/null}:/codex-auth/auth.json
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
@@ -48,6 +51,12 @@ services:
       # Claude Code subscription (auth/claude-* models). Secret — from .env.
       - ANTHROPIC_OAUTH_TOKEN=${ANTHROPIC_OAUTH_TOKEN:-}
       - DECEPTICON_AUTH_CLAUDE_CODE=${DECEPTICON_AUTH_CLAUDE_CODE:-1}
+      # Codex/ChatGPT subscription (auth/gpt-* models). Set to true and mount
+      # CODEX_AUTH_HOST_PATH to enable the codex-oauth models (used as ARTEX's
+      # fallback). CODEX_AUTH_PATH points at the mounted, writable auth.json.
+      - DECEPTICON_AUTH_CHATGPT=${DECEPTICON_AUTH_CHATGPT:-false}
+      - CODEX_AUTH_PATH=/codex-auth/auth.json
+      - DECEPTICON_AUTH_PRIORITY=${DECEPTICON_AUTH_PRIORITY:-anthropic_oauth}
       # Optional direct-API providers (only needed for their non-auth models).
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
