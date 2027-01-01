@@ -5,31 +5,45 @@ repo and ships automatically. Two pieces of config live in the **database**, not
 so they must be applied after a fresh install. This folder captures them — **without any
 secrets**.
 
-## 1. LLM profiles (recreate via the ARTEX UI)
+## 1. LLM profiles + role routing (Phase 2)
 
 The profile `api_key` is stored **encrypted** (`enc:v1:…`) with the install's own key
-material, so it is neither portable across hosts nor committable as SQL. Recreate the two
-profiles in the ARTEX UI (Settings → LLM profiles). Paste the LiteLLM master key
-(`LITELLM_MASTER_KEY` from `.env`) as the API key; ARTEX encrypts it on save.
+material, so it is neither portable across hosts nor committable as SQL. First create the
+**default** profile in the ARTEX UI (Settings → LLM profiles), pasting the LiteLLM master
+key (`LITELLM_MASTER_KEY` from `.env`) as the API key; ARTEX encrypts it on save. Then run
+`phase2-routing.sql` (below), which clones that profile's encrypted key to create the other
+two and binds roles.
 
-| Field | Profile 1 (default) | Profile 2 (fallback) |
-|---|---|---|
-| name | `Claude Code (LiteLLM)` | `Codex (LiteLLM fallback)` |
-| format | `openai` | `openai` |
-| base_url | `http://litellm:4000/v1` | `http://litellm:4000/v1` |
-| model | `auth/claude-opus-4-8` | `auth/gpt-6.3-astra` |
-| api_key | LiteLLM master key (from `.env`) | LiteLLM master key (from `.env`) |
-| is_default | ✅ yes | no |
-| priority | `0` | `1` |
-| reasoning_effort | (default) | `low` |
+| Field | Profile 1 (default) | Profile 2 (fallback) | Profile 3 (fast) |
+|---|---|---|---|
+| name | `Claude Code (LiteLLM)` | `Claude Opus 4.7 (fallback)` | `Claude Sonnet 4.6 (fast)` |
+| format | `openai` | `openai` | `openai` |
+| base_url | `http://litellm:4000/v1` | `http://litellm:4000/v1` | `http://litellm:4000/v1` |
+| model | `auth/claude-opus-4-8` | `auth/claude-opus-4-7` | `auth/claude-sonnet-4-6` |
+| api_key | LiteLLM master key (from `.env`) | (cloned from default) | (cloned from default) |
+| is_default | ✅ yes | no | no |
+| priority | `0` | `1` | `2` |
 
-ARTEX fails over by priority: Profile 1 (Claude) first, then Profile 2 (Codex).
+**Role routing** (`agents.llm_profile_id`, applied by `phase2-routing.sql`):
 
-> **Note — Codex is a weak fallback for pentest work.** OpenAI's Codex/ChatGPT backend
-> flags authorized-pentest content ("flagged for possible cybersecurity risk … apply for
-> Daybreak access"), so on real pentest traffic the Codex fallback usually refuses. Prefer
-> a second **Claude** model (e.g. `auth/claude-opus-4-7` or `auth/claude-sonnet-*`) as the
-> fallback instead, unless you have Daybreak access on the OpenAI account.
+| Profile | Agents |
+|---|---|
+| Opus 4.8 (deep) | `worker`, `pentest`, `retester` |
+| Sonnet 4.6 (fast) | `goals`, `planner`, `mainagent`, `auto`, `reporter` |
+
+Failover chain by priority: Opus 4.8 → Opus 4.7 → Sonnet; `llm_pool_enabled` +
+`llm_pool_bind_fallback` are set `true` so a bound role also falls back through the chain,
+and the LiteLLM gateway additionally fails over across Claude models underneath. Apply:
+
+```sh
+docker exec -i <postgres-container> psql -U artex -d artex -v ON_ERROR_STOP=1 < deploy/artex-config/phase2-routing.sql
+# then restart the artex engine (pool settings are read at startup)
+```
+
+> **Why no Codex.** OpenAI's Codex/ChatGPT backend flags authorized-pentest content
+> ("flagged for possible cybersecurity risk … apply for Daybreak access"), so on real
+> pentest traffic it refuses. The fallback is a second **Claude** model instead. Add Codex
+> (`auth/gpt-*`) only if you have Daybreak access on the OpenAI account.
 
 Also required in `.env` for the profiles to be reachable (the engine blocks private LLM
 hosts otherwise): `ARTEX_LLM_PRIVATE_ENDPOINTS=litellm:4000` (comma-separate additional
