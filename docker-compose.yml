@@ -169,6 +169,12 @@ services:
       # many besides the essential ones (empty = 12). See docs/OPS.md.
       ARTEX_TOOL_RAG: ${ARTEX_TOOL_RAG:-}
       ARTEX_TOOL_RAG_TOPK: ${ARTEX_TOOL_RAG_TOPK:-}
+      # Hard per-request tool ceiling for the Claude Code OAuth route (>=14 tools => 400 "extra usage").
+      # MAX = total tools per request (default 13); RESERVE = slots held back for tools the harness adds
+      # after selection (Compress, WebFetch, deferred-access, background-task), so visible = MAX - RESERVE.
+      # Raise RESERVE if extra-usage 400s reappear. See docs/OPS.md.
+      ARTEX_TOOL_MAX: ${ARTEX_TOOL_MAX:-}
+      ARTEX_TOOL_RESERVE: ${ARTEX_TOOL_RESERVE:-}
       # Send workers the specialised built-in tools by name only, to be loaded when needed (empty = on unless ARTEX_TOOL_RAG=on; off disables). See docs/OPS.md.
       ARTEX_DEFERRED_BUILTIN_TOOLS: ${ARTEX_DEFERRED_BUILTIN_TOOLS:-}
       # Shortest planner heartbeat a task may ask for, in seconds (default 600, at least 60).

@@ -197,8 +197,8 @@ test("undoing edits while creating leaves no submitted draft to send twice", () 
       ],
       sent,
     );
-    assert.equal(next.form.description, "");
-    assert.equal(next.form.goal, "");
+    assert.equal(next.form.description, initialCreateTaskSheetState.form.description);
+    assert.equal(next.form.goal, initialCreateTaskSheetState.form.goal);
     assert.equal(next.open, reopen);
   }
 });
