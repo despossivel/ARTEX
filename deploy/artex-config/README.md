@@ -69,3 +69,21 @@ still hands off, restart the `artex` engine.
 The **target gate** (startup approval of declared targets) and **scope/egress enforcement**
 (scope CIDRs/domains, `ARTEX_SANDBOX=required`) are left untouched. "Autonomous" means the
 agents don't stop to ask *within the authorized scope* — not that they attack anything.
+
+## 3. Operational fidelity: identifier discipline (portable SQL)
+
+`operational-fidelity.sql` appends an always-on rule to the `worker` and `pentest` prompts
+so they never emit automated-test giveaways to the target (`test`/`poc`/`artex`/`artex-test`/
+`...-0001`, the branded canary stem `artex7`, etc.), derive target-plausible identifiers
+instead, never impersonate real people or brands, and keep every created artifact
+cleanup-traceable via `record_fact`. Apply **after** `autonomy-no-handoff.sql`:
+
+```sh
+docker exec -i <postgres-container> psql -U artex -d artex < deploy/artex-config/operational-fidelity.sql
+```
+
+Idempotent and secret-free: it only appends when the block is absent, so re-running it — and
+running it on a fresh install whose seeded prompt already carries the block (Go const
+`fidelityRule`) — are safe no-ops. Takes effect on the next worker/pentest run. The paired
+skill `engagement-fidelity` (the how-to recipe) and the neutral canary example in
+`traffic/blind_diff.go` ship in the **image**, not here.
