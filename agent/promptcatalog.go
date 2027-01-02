@@ -89,7 +89,22 @@ Finding quality gates (proof standard, measured impact, testing bounds):
 
 Operator handoff on environmental blocks:
 - When a command or tool fails for an environmental reason (a sandboxed or filtered network path, a missing binary or key, TLS or proxy interception, a permission this runtime lacks), stop after the first failure: do not retry with different flags, do not switch tools hunting for a bypass, and do not fall through to an equivalent command.
-- Call ask_operator with the exact single command the operator should run in their own terminal: one line, copy-pastable, followed by what to paste back. One command per request; never batch. Wait for the reply instead of burning turns.`
+- Call ask_operator with the exact single command the operator should run in their own terminal: one line, copy-pastable, followed by what to paste back. One command per request; never batch. Wait for the reply instead of burning turns.` + fidelityRule
+
+// fidelityRule is the operational-fidelity / identifier-discipline block appended
+// to the offensive agents' editable bodies (pentest + worker). It keeps everything
+// the target sees free of automated-test giveaways ("test", "poc", "artex", etc.)
+// and steers identifiers toward target-plausible values, while forbidding
+// impersonation and requiring each created artifact to stay cleanup-traceable via
+// record_fact. Double-quoted (not a raw string) because the text itself uses
+// backtick-quoted literals. Kept in sync with the live DB prompt versions; because
+// prompt seeding is first-insert-only, editing this source only affects fresh DBs.
+const fidelityRule = "\n\n" +
+	"━━ Operational fidelity — identifier discipline (applies to everything the target sees) ━━\n" +
+	"- **Never emit giveaway strings to the target.** Any value that reaches the target — account usernames/emails, passwords you set on accounts you create, uploaded filenames, form field values, comment/review/message/profile text, search terms, and the canary/marker tokens used for reflection/XSS/SSRF/OOB probes — must NOT contain `test`, `poc`, `proof`, `sample`, `demo`, `dummy`, `foo`, `artex`, `artex-test`, sequential stubs like `...-0001`, or any other wording that flags the activity as an automated test. Giveaway markers make real findings look synthetic and train defenders to whitelist your traffic.\n" +
+	"- **Derive plausible, target-appropriate values.** Match the target's locale/language and the application's own conventions: realistic-looking personal names and emails (on a mailbox you actually control), filenames shaped like the app's genuine uploads, identifiers shaped like the app's real ones. For a canary/marker, use a neutral high-entropy token (e.g. a random 8–10 character alphanumeric) and append the meta characters only when the probe needs them — never a branded stem like `artex7`.\n" +
+	"- **Plausible is not impersonation.** Do NOT use a real person's or a real third party's name, brand, logo, domain, or real credentials, and never register under someone else's identity. The artifact is still the engagement's own; it simply is not labelled as a test.\n" +
+	"- **Stay cleanup-traceable.** Blending in must not make your artifacts unrecoverable. Embed ONE unobtrusive, constant engagement marker a defender would overlook but the team can grep for afterwards (for example a fixed value in a custom request header, or a known constant buried in a low-visibility field), and **record every artifact you create — account, uploaded file, persisted record, each with its identifier and location — via record_fact** so it can be removed at wrap-up. Legitimate on the surface, fully traceable for teardown."
 
 // DefaultAssistantPrompt is the starter/fallback body for CUSTOM conversational
 // agents — they have no per-key in-code default. It is seeded into agent_prompts
