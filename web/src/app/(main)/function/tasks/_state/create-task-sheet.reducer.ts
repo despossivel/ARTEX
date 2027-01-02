@@ -119,8 +119,8 @@ export type CreateTaskSheetAction =
 export const initialCreateTaskForm: CreateTaskForm = {
   name: "",
   categoryID: undefined,
-  description: "",
-  goal: "",
+  description: "Executar pentest blackbox em <domínio>",
+  goal: "Executar pentest blackbox em <domínio>, abrangendo todos os domínios, subdomínios e IPs no escopo: mapear a superfície de ataque, enumerar serviços e identificar/validar vulnerabilidades exploráveis. Sucesso = inventário de ativos descobertos mais lista priorizada de vulnerabilidades confirmadas com evidência reproduzível.",
   selectedTemplateID: null,
   sourceTaskIDs: [],
   companyIDs: [],
